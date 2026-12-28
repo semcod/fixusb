@@ -55,10 +55,21 @@ def probe(options):
             lines, now=None if options.previous else time.monotonic()
         )
         report["source"] = "previous" if options.previous else "current"
+        if not diagnosis.has_boot_marker(lines):
+            # Rotation can hide a controller outage earlier in this boot.
+            # Keep positive observations without claiming complete counts.
+            report["usb_status"] = "UNKNOWN"
+            report["journal_coverage"] = "START_MISSING"
+            report["error"] = "Kernel journal lacks the boot start marker"
+            count = report.pop("disconnects")
+            if count:
+                report["observed_disconnects"] = count
+            for finding in report["findings"]:
+                finding["journal_coverage"] = report["journal_coverage"]
     candidates = report.pop("eligible")
     report["plans"] = []
     report["tickets"] = integrations.tickets(report)
-    if report["source"] != "current" or options.host_health:
+    if report["source"] != "current" or options.host_health or report.get("error"):
         return report
     for port in candidates:
         try:
@@ -108,7 +119,10 @@ def main(argv=None):
                     raise
                 # A local ticket failure must not suppress the independent bus alert.
                 report["tickets_error"] = "HostGuard delivery unavailable"
-        if opts.apply is not None or opts.restore is not None:
+        action = "probe"
+        if (opts.apply is not None or opts.restore is not None) and not report.get(
+            "error"
+        ):
             restoring = opts.restore is not None
             if not restoring and opts.apply not in report["plans"]:
                 raise ValueError("No matching live mitigation plan")
@@ -118,10 +132,8 @@ def main(argv=None):
                 opts.restore if restoring else opts.apply, restore=restoring
             )
             report["plans"] = []
+            action = "restore" if restoring else "mitigate"
         if opts.uribus_port is not None:
-            action = (
-                "restore" if opts.restore else "mitigate" if opts.apply else "probe"
-            )
             report["uribus"] = integrations.emit(
                 integrations.evaluation(report, action), opts.uribus_port
             )
@@ -132,17 +144,16 @@ def main(argv=None):
         subprocess.SubprocessError,
         http.client.HTTPException,
     ) as exc:
-        if opts.host_health and "error" in report:
+        if "error" in report:
             report["delivery_error"] = str(exc)
         else:
             report["error"] = str(exc)
         print(json.dumps(report, sort_keys=True))
         return 2
     print(json.dumps(report, sort_keys=True))
-    if opts.host_health and (
-        report.get("error")
-        or report.get("tickets_error")
-        or report["host_health"]["unavailable"]
+    if report.get("error") or (
+        opts.host_health
+        and (report.get("tickets_error") or report["host_health"]["unavailable"])
     ):
         return 2
     return 1 if report["findings"] and "change" not in report else 0

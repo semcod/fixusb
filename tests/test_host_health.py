@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/fixusb"))
 from fixusb import cli, diagnosis, health, integrations, power
 
+BOOT = "[    0.000000] kernel: Linux version 6.8.0"
 DEAD = "[101.100] kernel: xhci_hcd 0000:00:14.0: HC died; cleaning up"
 FAIL = "[100.100] kernel: usb 4-5.2: Failed to suspend device, error -71"
 
@@ -37,7 +38,7 @@ class Health(unittest.TestCase):
         self.enterContext(patch("time.monotonic", return_value=102.0))
         self.enterContext(patch("time.sleep"))
         self.journal = self.enterContext(
-            patch.object(diagnosis, "journal", return_value=[])
+            patch.object(diagnosis, "journal", return_value=[BOOT])
         )
         self.emit = self.enterContext(
             patch.object(integrations, "emit", return_value={"ack": True})
@@ -61,7 +62,7 @@ class Health(unittest.TestCase):
     def test_active_swap_and_psi_do_not_create_usb_faults(self):
         def simulate(boot):
             self.counters(120, 42, 500000)
-            return []
+            return [BOOT]
 
         self.journal.side_effect = simulate
         status, report = self.poll()
@@ -98,7 +99,7 @@ class Health(unittest.TestCase):
             self.assertIn(key, values["unavailable"])
 
     def test_suspend_warning_never_generates_a_health_mode_repair(self):
-        self.journal.return_value = [FAIL] * 3
+        self.journal.return_value = [BOOT] + [FAIL] * 3
         with patch.object(power, "plan") as plan:
             status, report = self.poll()
         plan.assert_not_called()
@@ -114,6 +115,34 @@ class Health(unittest.TestCase):
         self.assertEqual(event["reason_code"], "FIXUSB_EVIDENCE_UNAVAILABLE")
         self.assertFalse(event["state_clean"])
 
+    def test_rotation_retains_faults_and_distinguishes_bus_events(self):
+        def sample(lines):
+            self.journal.return_value = lines
+            status, report = self.poll("--uribus-port", "1234")
+            return status, report, self.emit.call_args.args[0]
+
+        with patch("time.time", return_value=600):
+            _, _, clean = sample([BOOT])
+            status, _, partial = sample(["[100.100] kernel: usb 4-5.2: new USB device"])
+            self.assertEqual(status, 2)
+            self.assertFalse(partial["arguments"]["state_clean"])
+            self.assertEqual(
+                partial["arguments"]["reason_code"], "FIXUSB_EVIDENCE_UNAVAILABLE"
+            )
+            self.assertNotEqual(clean["idempotency_key"], partial["idempotency_key"])
+            _, _, full = sample([BOOT, DEAD])
+            status, report, alert = sample([DEAD])
+            self.assertEqual(status, 2)
+            self.assertEqual(report["host_health"]["status"], "MEASURED")
+            ticket = report["tickets"][0]
+            self.assertEqual(ticket["proposedAction"], "escalate")
+            self.assertEqual(ticket["evidence"]["journal_coverage"], "START_MISSING")
+            self.assertNotEqual(full["idempotency_key"], alert["idempotency_key"])
+            self.assertNotEqual(partial["idempotency_key"], alert["idempotency_key"])
+            self.assertEqual(alert["arguments"]["reason_code"], "FIXUSB_XHCI_DEAD")
+            self.assertIn("usb=UNKNOWN", alert["arguments"]["detail"])
+            self.assertFalse(alert["arguments"]["state_clean"])
+
     def test_missing_journal_retains_pressure_and_warns_bus(self):
         self.journal.side_effect = PermissionError("private data")
         status, report = self.poll("--uribus-port", "1234")
@@ -127,7 +156,7 @@ class Health(unittest.TestCase):
         self.assertFalse(event["state_clean"])
 
     def test_fault_survives_partial_context_and_ticket_failure(self):
-        self.journal.return_value = [FAIL] * 3 + [DEAD]
+        self.journal.return_value = [BOOT] + [FAIL] * 3 + [DEAD]
         (self.root / "pressure/io").unlink()
         with (
             patch.dict(sys.modules, {"hostguard.tickets": None}),
@@ -150,7 +179,7 @@ class Health(unittest.TestCase):
             from hostguard import tickets
         except ImportError:
             self.skipTest("Install HostGuard for its filesystem adapter")
-        self.journal.return_value = [DEAD]
+        self.journal.return_value = [BOOT, DEAD]
         directory = self.root / "tickets"
         for _ in range(2):
             status, report = self.poll("--tickets-dir", str(directory))

@@ -1,0 +1,29 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-006",
+  "summary": "Block USB power changes and false clean reports when boot evidence is missing",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-006/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/fixusb/README.md",
+    "packages/fixusb/fixusb/cli.py",
+    "packages/fixusb/fixusb/diagnosis.py",
+    "packages/fixusb/fixusb/integrations.py",
+    "tests/test_fixusb.py",
+    "tests/test_host_health.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null
+}
