@@ -1,0 +1,25 @@
+version: '1.0'
+project:
+  name: fixusb
+  type: [python]
+  description: Linux USB diagnosis and targeted hub power management
+governance:
+  delivery:
+    require_goal_a: true
+    default_mode: pull-request
+    allowed_modes: [pull-request, publish-only]
+    remote: origin
+    base_branch: main
+    require_clean_governance: true
+versioning:
+  strategy: semver
+  files: [VERSION, 'packages/fixusb/pyproject.toml:version']
+strategies:
+  python:
+    test: python3 -m unittest discover -s tests
+    build: python3 -m build packages/fixusb
+    publish: python3 -m twine upload packages/fixusb/dist/fixusb-{version}*
+    publish_enabled: true
+publishing:
+  enabled: true
+  registries: [pypi]
