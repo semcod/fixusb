@@ -4,7 +4,7 @@ Diagnose Linux USB failures and keep one affected hub awake when autosuspend rep
 
 ## Install and inspect
 
-Run from the repository root with Python 3.11 or newer. Live monitoring requires systemd journal access and Linux sysfs.
+Install the published package with `python3 -m pip install fixusb` when available. To install from source, run from the repository root with Python 3.11 or newer. Live monitoring requires systemd journal access and Linux sysfs.
 
 ```sh
 python3 -m pip install ./packages/fixusb

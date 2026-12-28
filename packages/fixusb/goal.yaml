@@ -17,8 +17,8 @@ versioning:
 strategies:
   python:
     test: python3 -m unittest discover -s tests
-    build: python3 -m build packages/fixusb
-    publish: python3 -m twine upload packages/fixusb/dist/fixusb-{version}*
+    build: python3 -m build
+    publish: python3 -m twine upload dist/fixusb-{version}*
     publish_enabled: true
 publishing:
   enabled: true
