@@ -1,0 +1,93 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-007",
+  "summary": "Verify installed FixUSB and HostGuard incident delivery offline before scheduling",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-007/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "VERSION",
+    "operations/verify_observer.py",
+    "packages/fixusb/README.md",
+    "packages/fixusb/pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "60360663b0520a0af30e271b5f8a65e50402781c",
+    "targetBranch": "main",
+    "outcome": "Verify installed FixUSB and HostGuard incident delivery offline before scheduling",
+    "nonGoals": [
+      "No automatic activation, controller changes, remote bus delivery or hardware changes."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Exercise installed CLI, ticket writer and UriBus client against synthetic observations with a simulated HTTP peer. Align package and installation guidance with the tested patch.",
+      "components": [
+        {
+          "name": "observer qualification",
+          "paths": [
+            "operations/verify_observer.py"
+          ]
+        },
+        {
+          "name": "installation",
+          "paths": [
+            "VERSION",
+            "packages/fixusb/README.md",
+            "packages/fixusb/pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Before publication, revert release metadata through review. After publication, retain the previous version and use a corrective version."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m unittest discover -s tests",
+          "./project/governance-check.sh",
+          "wellman check",
+          "python3 -I operations/verify_observer.py"
+        ],
+        "evidence": "Verify installed adapters offline. Reject a missing writer and an older false-clean producer."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m build --outdir dist packages/fixusb",
+          "python3 -m twine check --strict dist/*"
+        ],
+        "evidence": "Check version consistency and verify both artifacts in separate environments."
+      }
+    ]
+  }
+}
