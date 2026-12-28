@@ -105,6 +105,8 @@
       "integration": {
         "ownedPaths": [
           "VERSION",
+          "packages/fixusb/pyproject.toml",
+          "packages/fixusb/README.md",
           "package.json",
           "package-lock.json",
           "pnpm-lock.yaml",
