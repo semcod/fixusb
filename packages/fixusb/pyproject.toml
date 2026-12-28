@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fixusb"
+version = "0.1.0"
+description = "Linux USB incident detection and guarded hub autosuspend mitigation"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Semcod"}]
+dependencies = []
+
+[project.urls]
+Source = "https://github.com/semcod/fixusb"
+
+[project.scripts]
+fixusb = "fixusb.cli:main"
+
+[tool.setuptools]
+packages = ["fixusb"]

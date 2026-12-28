@@ -8,11 +8,11 @@
 
 ## Goal and scope
 
-To be completed from human-owned input.
+SESSION_EXECUTION_AUTHORIZATION for semcod/fixusb, Linux USB detection, HostGuard tickets, UriBus evaluations, targeted mitigation and protected public delivery via goal -a.
 
 ## Acceptance criteria
 
-- [ ] AC-01: Scope is approved by a human owner.
+- [ ] AC-01: Replay controller death and recurrent suspend errors, verify HostGuard and UriBus records, and prove guarded mitigation and rollback on simulated devices.
 
 ## Tracking boundary
 

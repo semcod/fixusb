@@ -21,5 +21,72 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "placement": {
+    "home": "semcod",
+    "runtimeOwner": "semcod",
+    "shape": "runtime_service",
+    "adopt": [
+      "wellmanifest/new-project",
+      "wellmanifest/hostguard",
+      "wellmanifest/uribus",
+      "wellmanifest/wellman",
+      "wellmanifest/repair-lifecycle"
+    ]
+  },
+  "delivery": {
+    "acceptedBaseSha": "2db1c6c03a4fdcd141837ebc92ee59e14aa52d8d",
+    "targetBranch": "main",
+    "outcome": "Detect Linux USB failures and mitigate repeated suspend errors with HostGuard and UriBus",
+    "nonGoals": [
+      "No controller resets, firmware access or unattended privileged changes"
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 90,
+    "budgets": {
+      "maxImplementationFiles": 15,
+      "maxAffectedComponents": 5,
+      "maxPublicInterfaceChanges": 3,
+      "maxRuntimeDependencies": 3
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use a Python package with a kernel journal classifier, HostGuard tickets, UriBus evaluations and scoped sysfs mitigation.",
+      "components": [
+        {
+          "name": "fixusb",
+          "paths": [
+            "packages/fixusb/**"
+          ]
+        },
+        {
+          "name": "tests",
+          "paths": [
+            "tests/**"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "fixusb command line"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the package and restore the recorded USB power setting on the same device instance."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m unittest discover -s tests"
+        ],
+        "evidence": "Replay, authority, telemetry, rollback and error path checks"
+      }
+    ]
+  }
 }
