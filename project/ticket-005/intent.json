@@ -1,0 +1,85 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-005",
+  "summary": "Release FixUSB 0.2.0 with host health and optional systemd examples",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-005/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "VERSION",
+    "packages/fixusb/README.md",
+    "packages/fixusb/pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "e3538d8b2c54338155aaf309ae715de3f57d7271",
+    "targetBranch": "main",
+    "outcome": "Release FixUSB 0.2.0 with host health and optional systemd examples",
+    "nonGoals": [
+      "No automatic activation, controller changes, remote bus delivery or hardware changes."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Synchronize the Goal version carriers. Package existing optional units as examples outside the systemd search path.",
+      "components": [
+        {
+          "name": "release",
+          "paths": [
+            "VERSION",
+            "packages/fixusb/README.md",
+            "packages/fixusb/pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Before publication, revert release metadata through review. After publication, retain the previous version and use a corrective version."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m unittest discover -s tests",
+          "./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "SemVer alignment and CLI regression checks"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m build --outdir dist packages/fixusb",
+          "python3 -m twine check --strict dist/*"
+        ],
+        "evidence": "Install both distributions in isolated environments and verify the examples and host health option."
+      }
+    ]
+  }
+}
