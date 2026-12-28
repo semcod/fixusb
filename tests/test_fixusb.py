@@ -207,3 +207,19 @@ class Integration(unittest.TestCase):
         self.assertFalse(
             diagnosis.diagnose(["[10.0] kernel: usb 4-2: Product: " + FAIL])["findings"]
         )
+
+
+class Release(unittest.TestCase):
+    def test_goal_commands_are_relative_to_the_nested_package(self):
+        package = Path(__file__).resolve().parents[1] / "packages" / "fixusb"
+        commands = (package / "goal.yaml").read_text().splitlines()
+        build, upload = [
+            line.strip()
+            for line in commands
+            if line.strip().startswith(("build:", "publish:"))
+        ]
+        self.assertEqual(build, "build: python3 -m build")
+        self.assertEqual(
+            upload, "publish: python3 -m twine upload dist/fixusb-{version}*"
+        )
+        self.assertTrue((package / "pyproject.toml").is_file())
