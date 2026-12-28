@@ -56,12 +56,9 @@ def verify():
         reply = connection.getresponse.return_value
         reply.status = 200
         reply.read.return_value = json.dumps(response).encode()
-        journal.return_value = ["[7.000] kernel: usb 4-5: SerialNumber: PRIVATE"]
-        for fault in (False, True):
-            if fault:
-                journal.return_value.append(
-                    "[8.000] kernel: xhci_hcd 0000:00:14.0: HC died"
-                )
+
+        def poll(lines, status, reason, count):
+            journal.return_value = lines
             http.reset_mock()
             with redirect_stdout(io.StringIO()) as output:
                 code = cli.main(
@@ -74,15 +71,13 @@ def verify():
                     ]
                 )
             report = json.loads(output.getvalue())
-            require(
-                code == 2 and report.get("journal_coverage") == "START_MISSING",
-                "journal coverage",
-            )
-            require(
-                report.get("plans") == []
-                and report.get("tickets_written") == int(fault),
-                "ticket delivery",
-            )
+            if status == 2:
+                require(
+                    report.get("journal_coverage") == "START_MISSING",
+                    "journal coverage",
+                )
+            require(code == status and report.get("plans") == [], "read-only poll")
+            require(report.get("tickets_written") == count, "ticket delivery")
             http.assert_called_once_with("127.0.0.1", 18799, timeout=3)
             require(connection.request.call_count == 1, "request count")
             method, path, body, headers = connection.request.call_args.args
@@ -90,10 +85,9 @@ def verify():
             require(headers["X-Urtlog-Principal"] == "service:fixusb", "bus identity")
             call = json.loads(body)
             args = call["arguments"]
-            require(call["uri"] == route and not args["state_clean"], "bus state")
-            expected = "FIXUSB_XHCI_DEAD" if fault else "FIXUSB_EVIDENCE_UNAVAILABLE"
+            require(call["uri"] == route and args["state_clean"] is False, "bus state")
             require(
-                args["reason_code"] == expected and args["outcome"] == "failed",
+                args["reason_code"] == reason and args["outcome"] == "failed",
                 "bus reason",
             )
             require(
@@ -101,6 +95,13 @@ def verify():
                 and report["uribus"]["log_event_id"] == "test-log",
                 "bus receipt",
             )
+            return call
+
+        partial = ["[7.000] kernel: usb 4-5: SerialNumber: PRIVATE"]
+        alarm = "FIXUSB_XHCI_DEAD"
+        poll(partial, 2, "FIXUSB_EVIDENCE_UNAVAILABLE", 0)
+        partial.append("[8.000] kernel: xhci_hcd 0000:00:14.0: HC died")
+        poll(partial, 2, alarm, 1)
         (path,) = Path(directory).glob("*.json")
         raw = path.read_text()
         item = json.loads(raw)
@@ -117,10 +118,38 @@ def verify():
             and item["evidence"]["journal_coverage"] == "START_MISSING",
             "ticket evidence",
         )
+
+        # A late disconnect changes the summary of the same controller outage.
+        # Keep the ticket, but never send different arguments with the same key.
+        complete = ["[0.000] kernel: Linux version 6.8.0", *partial]
+        with (
+            patch.object(integrations.time, "time", return_value=600),
+            patch.object(cli.time, "monotonic", return_value=10),
+        ):
+            first = poll(complete, 1, alarm, 1)
+            require(poll(complete, 1, alarm, 1) == first, "stable retry")
+            complete.append("[8.500] kernel: usb 4-5: USB disconnect")
+            changed = poll(complete, 1, alarm, 1)
+        require("disconnects=1" in changed["arguments"]["detail"], "disconnect count")
+        require(
+            first["idempotency_key"] != changed["idempotency_key"],
+            "changed summary key",
+        )
+        require(
+            first["arguments"]["subject_event_id"]
+            != changed["arguments"]["subject_event_id"],
+            "changed subject event",
+        )
+        require(list(Path(directory).glob("*.json")) == [path], "ticket identity")
+        require(
+            json.loads(path.read_text())["evidence"]["disconnects_within_2s"] == 1,
+            "ticket refresh",
+        )
     return {
         "fixusb": release,
         "ticket": "verified",
         "uribus": "simulated",
+        "retry_keys": "verified",
         "physical_input": "UNVERIFIED",
     }
 

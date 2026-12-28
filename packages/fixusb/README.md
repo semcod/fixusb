@@ -7,7 +7,7 @@ Diagnose Linux USB failures and keep one affected hub awake when autosuspend rep
 Use Python 3.11 or newer. Live monitoring requires access to the systemd kernel journal and Linux sysfs. Install from PyPI in a virtual environment and check the current boot.
 
 ```sh
-python3 -m pip install 'fixusb==0.2.1'
+python3 -m pip install 'fixusb==0.2.2'
 fixusb --host-health
 ```
 
@@ -54,7 +54,13 @@ checks the HTTP requests against a simulated UriBus reply. It does not read
 the kernel journal, inspect input, send requests or start a service. Exit 0
 confirms offline compatibility only. Check the real scheduler and bus
 authorization separately. If the check fails, verify that both imports work
-in this interpreter and that FixUSB is at least 0.2.1.
+in this interpreter and that FixUSB is at least 0.2.2.
+
+The check repeats a controller alarm in the same five-minute window and adds
+a disconnect. Identical retries must match. A changed summary must receive
+a new UriBus key and subject event while updating the same HostGuard ticket.
+A failure at `changed summary key` means the bus can reject a subsequent
+report with HTTP 409. Upgrade the observer before enabling delivery.
 
 ## Live pressure context
 

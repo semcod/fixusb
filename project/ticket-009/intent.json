@@ -1,0 +1,93 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-009",
+  "summary": "Detect incompatible UriBus retry keys in the installed HostGuard observer check",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-009/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "VERSION",
+    "operations/verify_observer.py",
+    "packages/fixusb/README.md",
+    "packages/fixusb/pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "68bc4b685664ca106cf96d7dce4ff0d1eef7863c",
+    "targetBranch": "main",
+    "outcome": "Detect incompatible UriBus retry keys in the installed HostGuard observer check",
+    "nonGoals": [
+      "No automatic activation, controller changes, remote bus delivery or hardware changes."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 1
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Exercise identical polls and a changed disconnect count inside one synthetic five-minute window. Verify ticket stability independently from bus keys and subject events. Match installation guidance and package versions to these capabilities.",
+      "components": [
+        {
+          "name": "observer qualification",
+          "paths": [
+            "operations/verify_observer.py"
+          ]
+        },
+        {
+          "name": "installation",
+          "paths": [
+            "VERSION",
+            "packages/fixusb/README.md",
+            "packages/fixusb/pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Before publication, revert release metadata through review. After publication, retain the previous version and use a corrective version."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m unittest discover -s tests",
+          "./project/governance-check.sh",
+          "wellman check",
+          "python3 -I operations/verify_observer.py"
+        ],
+        "evidence": "Verify installed adapters offline. Reject a missing writer and an older producer that reuses the same key with changed arguments."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m build --outdir dist packages/fixusb",
+          "python3 -m twine check --strict dist/*"
+        ],
+        "evidence": "Check version consistency and verify both artifacts in separate environments."
+      }
+    ]
+  }
+}
