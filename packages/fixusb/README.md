@@ -29,6 +29,55 @@ FixUSB calls `hostguard.tickets.write_tickets` with stable `wellmanifest.hostgua
 
 The loopback-only client posts `proc://uribus/eval/record` to `/v1/uribus/call`. A five-minute bucket coalesces repeated observations. The bus receives a host URN and summary without raw logs or device serials. The local service must authorize the FixUSB principal. The bus records results and cannot grant a write. No timer is installed by the package.
 
+## Live pressure context (source build)
+
+Run `fixusb --host-health` to sample memory and I/O around a live USB check.
+Use this checkout for the new flag. The published 0.1.0 wheel predates it.
+The mode accepts the optional HostGuard and UriBus destinations above. It
+excludes historical input and power changes and never generates repair plans.
+
+The JSON field `host_health` records UTC start time and elapsed seconds
+(at least one second), available RAM and swap use in KiB, swap-in/out page
+deltas, and memory and I/O PSI percentages. PSI measures time stalled during
+that window, calculated from Linux cumulative microsecond counters. The USB HID
+interface count includes other devices as well as keyboards and mice. The poll
+never reads keystrokes. Physical input remains `UNVERIFIED` until an operator
+checks keyboard and pointer independently with a fallback input channel.
+
+The window describes the poll. USB warnings can predate it by an hour and
+controller faults can predate it by the entire boot. Keep successive JSON
+records locally for a before/after comparison. A repeated HostGuard ticket
+holds the most recent poll. Neither high swap occupancy nor a matching
+timestamp establishes the cause. Fixmem and Fixswap retain their own policies.
+The probe reads Linux counters directly and never initiates cleanup or tuning.
+
+Missing counters, regressions and inaccessible USB inventory give null values
+and `UNKNOWN` context. A journal failure reports `usb_status=UNKNOWN` without a
+disconnect count. Exit 2 takes precedence over findings. Available USB faults
+still reach the configured sinks when pressure data is missing. In this mode
+the loopback bus is attempted even if the ticket writer fails. The bus receives
+a summary and evidence status. Its receipt confirms recording only.
+
+### Optional user timer
+
+The [service](examples/fixusb-observe.service) and
+[timer](examples/fixusb-observe.timer) show a poll every minute after the
+previous run finishes. Nothing is enabled at install time. Use a single
+scheduler. Avoid running a duplicate job if HostGuard already schedules this
+command. The example uses a dedicated private ticket directory. For an
+authorized installation, set the executable path to a source build in an
+environment with HostGuard installed, check journal access as that user, and
+verify one interactive poll first. To record evaluations as well, append
+`--uribus-port PORT` to the service command using the authorized local port.
+
+Install both examples under the user's systemd unit directory only after
+review. Reload user units, then enable and start `fixusb-observe.timer`.
+Inspect the user journal for `fixusb-observe.service` and the ticket directory.
+Exit 1 is an observed incident. Exit 2 requires checking the evidence and
+delivery results. Disable and stop the timer to end future observations.
+Keep the journal private. No automatic remote notification or recovery is
+implied by a ticket, a bus acknowledgement or a power setting read-back.
+
 ## Targeted mitigation and rollback
 
 Three failed suspend attempts on a port during the current hour qualify an authorized USB hub for inspection. Disconnecting, resetting or re-enumerating that hub or a parent clears eligibility. A controller fault blocks all writes. An eligible hub in auto mode appears in `plans` as a port and a device instance fingerprint.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically check USB and pressure without changing the host
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

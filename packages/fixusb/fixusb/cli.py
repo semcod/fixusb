@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import diagnosis, integrations, power
+from . import diagnosis, health, integrations, power
 
 
 def parser():
@@ -16,6 +16,11 @@ def parser():
         description="Diagnose Linux USB failures and mitigate hub autosuspend"
     )
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--host-health",
+        action="store_true",
+        help="live read-only USB poll with one second or more of swap and PSI context",
+    )
     mode.add_argument(
         "--previous", action="store_true", help="inspect previous boot, read only"
     )
@@ -53,7 +58,7 @@ def probe(options):
     candidates = report.pop("eligible")
     report["plans"] = []
     report["tickets"] = integrations.tickets(report)
-    if report["source"] != "current":
+    if report["source"] != "current" or options.host_health:
         return report
     for port in candidates:
         try:
@@ -74,12 +79,35 @@ def main(argv=None):
         cli.error("Invalid UriBus port")
     report = {}
     try:
-        report = probe(opts)
-        if opts.tickets_dir:
-            from hostguard.tickets import write_tickets
+        if opts.host_health:
+            sample = health.start()
+            try:
+                report = probe(opts)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                report = {
+                    "source": "current",
+                    "usb_status": "UNKNOWN",
+                    "error": "Live kernel evidence unavailable",
+                }
+            report["host_health"] = health.finish(sample, power.DEVICES)
+            for ticket in report.get("tickets", []):
+                ticket["evidence"] = {
+                    **ticket["evidence"],
+                    "host_health": report["host_health"],
+                }
+        else:
+            report = probe(opts)
+        if opts.tickets_dir and "tickets" in report:
+            try:
+                from hostguard.tickets import write_tickets
 
-            paths = write_tickets(report["tickets"], opts.tickets_dir)
-            report["tickets_written"] = len(paths)
+                paths = write_tickets(report["tickets"], opts.tickets_dir)
+                report["tickets_written"] = len(paths)
+            except (OSError, ImportError, ValueError):
+                if not opts.host_health:
+                    raise
+                # A local ticket failure must not suppress the independent bus alert.
+                report["tickets_error"] = "HostGuard delivery unavailable"
         if opts.apply is not None or opts.restore is not None:
             restoring = opts.restore is not None
             if not restoring and opts.apply not in report["plans"]:
@@ -104,10 +132,19 @@ def main(argv=None):
         subprocess.SubprocessError,
         http.client.HTTPException,
     ) as exc:
-        report["error"] = str(exc)
+        if opts.host_health and "error" in report:
+            report["delivery_error"] = str(exc)
+        else:
+            report["error"] = str(exc)
         print(json.dumps(report, sort_keys=True))
         return 2
     print(json.dumps(report, sort_keys=True))
+    if opts.host_health and (
+        report.get("error")
+        or report.get("tickets_error")
+        or report["host_health"]["unavailable"]
+    ):
+        return 2
     return 1 if report["findings"] and "change" not in report else 0
 
 
