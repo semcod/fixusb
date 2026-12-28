@@ -99,6 +99,20 @@ class Replay(unittest.TestCase):
         self.assertEqual(a["arguments"]["failure_class"], "transient_infra")
         self.assertNotIn("grants", a)
 
+    def test_changed_summary_never_reuses_a_key(self):
+        first = diagnosis.diagnose([FAIL])
+        changed = diagnosis.diagnose(
+            [FAIL, "[101.200] kernel: usb 3-9: USB disconnect"]
+        )
+        a = integrations.evaluation(first, now=10)
+        b = integrations.evaluation(changed, now=11)
+        self.assertNotEqual(a["arguments"]["detail"], b["arguments"]["detail"])
+        self.assertNotEqual(a["idempotency_key"], b["idempotency_key"])
+        self.assertNotEqual(
+            a["arguments"]["subject_event_id"], b["arguments"]["subject_event_id"]
+        )
+        self.assertEqual(b, integrations.evaluation(changed, now=12))
+
     def test_bus_requires_ack(self):
         with patch("http.client.HTTPConnection") as factory:
             response = factory.return_value.getresponse.return_value
@@ -192,6 +206,55 @@ class Mitigation(unittest.TestCase):
         self.lines.append(DEAD)
         self.assertEqual(run("--apply", binding)[0], 2)
         self.assertEqual(self.setting.read_text(), "auto\n")
+
+    def test_distinct_changes_and_stable_retries(self):
+        binding = power.plan("4-5.2")
+        keys = set()
+        for option, action in [("--apply", "mitigate"), ("--restore", "restore")] * 2:
+            status, report = run(option, binding)
+            self.assertEqual(status, 0)
+            event = integrations.evaluation(report, action, now=10)
+            self.assertEqual(event, integrations.evaluation(report, action, now=310))
+            self.assertNotIn(binding, json.dumps(event))
+            self.assertNotIn(report["change"]["operation_id"], json.dumps(event))
+            keys.add(event["idempotency_key"])
+        self.assertEqual(len(keys), 4)
+
+    def test_refused_change_reports_controller_fault_to_bus(self):
+        binding = power.plan("4-5.2")
+        self.lines.append(DEAD)
+        for option in ("--apply", "--restore"):
+            with (
+                patch.object(power, "change") as change,
+                patch.object(
+                    integrations, "emit", return_value={"log_event_id": "id"}
+                ) as emit,
+            ):
+                status, report = run(option, binding, "--uribus-port", "1234")
+            change.assert_not_called()
+            self.assertEqual(status, 2)
+            self.assertIn("Controller fault", report["error"])
+            self.assertEqual(report["uribus"]["log_event_id"], "id")
+            args = emit.call_args.args[0]["arguments"]
+            self.assertEqual(args["reason_code"], "FIXUSB_XHCI_DEAD")
+            self.assertEqual(args["progress_delta"], 0)
+            self.assertEqual(args["outcome"], "failed")
+
+    def test_controller_alarm_survives_missing_ticket_writer(self):
+        self.lines.append(DEAD)
+        with (
+            patch.dict(sys.modules, {"hostguard.tickets": None}),
+            patch.object(
+                integrations, "emit", return_value={"log_event_id": "id"}
+            ) as emit,
+        ):
+            status, report = run("--tickets-dir", "unused", "--uribus-port", "1234")
+        self.assertEqual(status, 2)
+        self.assertIn("tickets_error", report)
+        self.assertEqual(report["uribus"]["log_event_id"], "id")
+        self.assertEqual(
+            emit.call_args.args[0]["arguments"]["reason_code"], "FIXUSB_XHCI_DEAD"
+        )
 
     def test_delivery_failure_keeps_receipt(self):
         binding = power.plan("4-5.2")

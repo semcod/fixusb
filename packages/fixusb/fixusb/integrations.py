@@ -49,18 +49,11 @@ def evaluation(report, action="probe", *, now=None):
         failed = True
     host = socket.gethostname()
     bucket = int(time.time() if now is None else now) // 300
-    # Counts change on every poll. Stable fault identities prevent repeat delivery.
+    # Ticket IDs distinguish ports without exposing the device in the summary.
     subjects = (
         sorted(t["id"] for t in tickets(report)) if "findings" in report else None
     )
-    identity = [host, bucket, action, subjects, report.get("change")]
-    if report.get("journal_coverage"):
-        identity.append(report["journal_coverage"])
-    if health:
-        identity.append(health["status"])
-    key = digest(identity)
     args = {
-        "subject_event_id": "fixusb-" + key,
         "target_urn": "urn:fixusb:host:" + host,
         "executor": "service:fixusb",
         "outcome": "failed" if failed else "succeeded",
@@ -74,6 +67,14 @@ def evaluation(report, action="probe", *, now=None):
     }
     if health:
         args["detail"] += f" evidence={health['status']} physical_input=UNVERIFIED"
+    # A key must never refer to different wire arguments. Coalesce identical
+    # polls, but retain each verified write's identity across retry windows.
+    change = report.get("change")
+    window = None if change else bucket
+    key = digest(
+        [window, action, subjects, report.get("journal_coverage"), change, args]
+    )
+    args["subject_event_id"] = "fixusb-" + key
     return {
         "uri": ROUTE,
         "tenant": "default",
