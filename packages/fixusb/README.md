@@ -4,7 +4,14 @@ Diagnose Linux USB failures and keep one affected hub awake when autosuspend rep
 
 ## Install and inspect
 
-Install the published package with `python3 -m pip install fixusb` when available. To install from source, run from the repository root with Python 3.11 or newer. Live monitoring requires systemd journal access and Linux sysfs.
+Use Python 3.11 or newer. Live monitoring requires access to the systemd kernel journal and Linux sysfs. Install from PyPI in a virtual environment and check the current boot.
+
+```sh
+python3 -m pip install 'fixusb==0.2.0'
+fixusb --host-health
+```
+
+For a source installation, run the following from the repository root.
 
 ```sh
 python3 -m pip install ./packages/fixusb
@@ -27,12 +34,12 @@ fixusb --tickets-dir "$HOME/.cache/fixusb/tickets" --uribus-port 18799
 
 FixUSB calls `hostguard.tickets.write_tickets` with stable `wellmanifest.hostguard/ticket/v1` identifiers. Repeated polls update matching files. The directory records incidents and does not automatically close them. Controller failures escalate to an operator. No kill action is proposed.
 
-The loopback-only client posts `proc://uribus/eval/record` to `/v1/uribus/call`. A five-minute bucket coalesces repeated observations. The bus receives a host URN and summary without raw logs or device serials. The local service must authorize the FixUSB principal. The bus records results and cannot grant a write. No timer is installed by the package.
+The loopback-only client posts `proc://uribus/eval/record` to `/v1/uribus/call`. A five-minute bucket coalesces repeated observations. The bus receives a host URN and summary without raw logs or device serials. The local service must authorize the FixUSB principal. The bus records results and cannot grant a write. The package never registers or starts a timer.
 
-## Live pressure context (source build)
+## Live pressure context
 
 Run `fixusb --host-health` to sample memory and I/O around a live USB check.
-Use this checkout for the new flag. The published 0.1.0 wheel predates it.
+This read-only mode is available starting with FixUSB 0.2.0.
 The mode accepts the optional HostGuard and UriBus destinations above. It
 excludes historical input and power changes and never generates repair plans.
 
@@ -60,12 +67,19 @@ a summary and evidence status. Its receipt confirms recording only.
 
 ### Optional user timer
 
-The [service](examples/fixusb-observe.service) and
-[timer](examples/fixusb-observe.timer) show a poll every minute after the
-previous run finishes. Nothing is enabled at install time. Use a single
+Both distributions include `fixusb-observe.service` and `fixusb-observe.timer`
+under `share/fixusb/examples` in the installation prefix. Locate the examples
+in the virtual environment used for installation with
+
+```sh
+python3 -c 'import sysconfig, pathlib; print(pathlib.Path(sysconfig.get_path("data")) / "share/fixusb/examples")'
+```
+
+The example schedules a poll one minute after the previous run finishes.
+Nothing is enabled at install time. Use a single
 scheduler. Avoid running a duplicate job if HostGuard already schedules this
 command. The example uses a dedicated private ticket directory. For an
-authorized installation, set the executable path to a source build in an
+authorized installation, replace `%h/.local/bin/fixusb` with the absolute path to the executable in an
 environment with HostGuard installed, check journal access as that user, and
 verify one interactive poll first. To record evaluations as well, append
 `--uribus-port PORT` to the service command using the authorized local port.
