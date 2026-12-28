@@ -38,14 +38,23 @@ def tickets(report):
 
 
 def evaluation(report, action="probe", *, now=None):
-    findings = report["findings"]
+    unknown = report.get("usb_status") == "UNKNOWN"
+    findings = [] if unknown else report["findings"]
     failed = bool(findings) and action == "probe"
     reason = "FIXUSB_" + (findings[0]["code"] if failed else action.upper() + "_OK")
+    health = report.get("host_health")
+    incomplete = unknown or bool(health and health["unavailable"])
+    if incomplete and not failed:
+        reason = "FIXUSB_EVIDENCE_UNAVAILABLE"
+        failed = True
     host = socket.gethostname()
     bucket = int(time.time() if now is None else now) // 300
     # Counts change on every poll. Stable fault identities prevent repeat delivery.
-    subjects = sorted(t["id"] for t in tickets(report))
-    key = digest([host, bucket, action, subjects, report.get("change")])
+    subjects = None if unknown else sorted(t["id"] for t in tickets(report))
+    identity = [host, bucket, action, subjects, report.get("change")]
+    if health:
+        identity.append(health["status"])
+    key = digest(identity)
     args = {
         "subject_event_id": "fixusb-" + key,
         "target_urn": "urn:fixusb:host:" + host,
@@ -53,10 +62,14 @@ def evaluation(report, action="probe", *, now=None):
         "outcome": "failed" if failed else "succeeded",
         "failure_class": "transient_infra" if failed else "none",
         "progress_delta": 0 if action == "probe" else 1,
-        "state_clean": not findings,
+        "state_clean": not findings and not incomplete,
         "reason_code": reason,
-        "detail": f"findings={len(findings)} disconnects={report['disconnects']}",
+        "detail": "usb=UNKNOWN"
+        if unknown
+        else f"findings={len(findings)} disconnects={report['disconnects']}",
     }
+    if health:
+        args["detail"] += f" evidence={health['status']} physical_input=UNVERIFIED"
     return {
         "uri": ROUTE,
         "tenant": "default",

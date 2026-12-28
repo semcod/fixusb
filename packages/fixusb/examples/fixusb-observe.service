@@ -1,0 +1,10 @@
+[Unit]
+Description=Read-only USB and memory pressure observation for HostGuard
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=45s
+ExecStart=/usr/bin/env %h/.local/bin/fixusb --host-health --tickets-dir %h/.cache/fixusb/tickets
+SuccessExitStatus=1
