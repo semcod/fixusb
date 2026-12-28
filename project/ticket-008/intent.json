@@ -1,0 +1,28 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-008",
+  "summary": "Keep USB change receipts distinct and deliver controller alarms on refused repairs",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-008/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/fixusb/README.md",
+    "packages/fixusb/fixusb/cli.py",
+    "packages/fixusb/fixusb/integrations.py",
+    "packages/fixusb/fixusb/power.py",
+    "tests/test_fixusb.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null
+}

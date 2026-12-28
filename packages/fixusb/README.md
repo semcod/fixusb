@@ -36,7 +36,7 @@ fixusb --tickets-dir "$HOME/.cache/fixusb/tickets" --uribus-port 18799
 
 FixUSB calls `hostguard.tickets.write_tickets` with stable `wellmanifest.hostguard/ticket/v1` identifiers. Repeated polls update matching files. The directory records incidents and does not automatically close them. Controller failures escalate to an operator. No kill action is proposed.
 
-The loopback-only client posts `proc://uribus/eval/record` to `/v1/uribus/call`. A five-minute bucket coalesces repeated observations. The bus receives a host URN and summary without raw logs or device serials. The local service must authorize the FixUSB principal. The bus records results and cannot grant a write. The package never registers or starts a timer.
+The loopback-only client posts `proc://uribus/eval/record` to `/v1/uribus/call`. A five-minute bucket coalesces identical observations. A changed summary, including a new disconnect count, receives its own key. Each verified power change has a distinct local `operation_id`, so a second change after a restore gets its own receipt. A refused operation during an xHCI outage reports the controller alarm with zero progress. The bus receives a host URN and summary without raw logs or device serials. The local service must authorize the FixUSB principal. The bus records results and cannot grant a write. The package never registers or starts a timer.
 
 ### Check the observer environment offline
 

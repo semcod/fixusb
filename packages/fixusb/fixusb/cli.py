@@ -108,6 +108,9 @@ def main(argv=None):
                 }
         else:
             report = probe(opts)
+        controller_fault = any(
+            finding["code"].startswith("XHCI") for finding in report.get("findings", [])
+        )
         if opts.tickets_dir and "tickets" in report:
             try:
                 from hostguard.tickets import write_tickets
@@ -115,7 +118,7 @@ def main(argv=None):
                 paths = write_tickets(report["tickets"], opts.tickets_dir)
                 report["tickets_written"] = len(paths)
             except (OSError, ImportError, ValueError):
-                if not opts.host_health:
+                if not opts.host_health and not controller_fault:
                     raise
                 # A local ticket failure must not suppress the independent bus alert.
                 report["tickets_error"] = "HostGuard delivery unavailable"
@@ -123,16 +126,18 @@ def main(argv=None):
         if (opts.apply is not None or opts.restore is not None) and not report.get(
             "error"
         ):
-            restoring = opts.restore is not None
-            if not restoring and opts.apply not in report["plans"]:
-                raise ValueError("No matching live mitigation plan")
-            if any(f["code"].startswith("XHCI") for f in report["findings"]):
-                raise ValueError("Controller fault requires operator investigation")
-            report["change"] = power.change(
-                opts.restore if restoring else opts.apply, restore=restoring
-            )
-            report["plans"] = []
-            action = "restore" if restoring else "mitigate"
+            if controller_fault:
+                # Refusing a write must not suppress the independent alarm.
+                report["error"] = "Controller fault requires operator investigation"
+            else:
+                restoring = opts.restore is not None
+                if not restoring and opts.apply not in report["plans"]:
+                    raise ValueError("No matching live mitigation plan")
+                report["change"] = power.change(
+                    opts.restore if restoring else opts.apply, restore=restoring
+                )
+                report["plans"] = []
+                action = "restore" if restoring else "mitigate"
         if opts.uribus_port is not None:
             report["uribus"] = integrations.emit(
                 integrations.evaluation(report, action), opts.uribus_port
@@ -151,9 +156,10 @@ def main(argv=None):
         print(json.dumps(report, sort_keys=True))
         return 2
     print(json.dumps(report, sort_keys=True))
-    if report.get("error") or (
-        opts.host_health
-        and (report.get("tickets_error") or report["host_health"]["unavailable"])
+    if (
+        report.get("error")
+        or report.get("tickets_error")
+        or (opts.host_health and report["host_health"]["unavailable"])
     ):
         return 2
     return 1 if report["findings"] and "change" not in report else 0

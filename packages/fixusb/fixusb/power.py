@@ -5,6 +5,7 @@ import os
 import re
 from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
 from .diagnosis import PORT
 
@@ -55,6 +56,7 @@ def change(binding, *, restore=False):
     with hub(port) as (directory, actual):
         if actual != expected or read(directory, "power/control") != before:
             raise ValueError("Device or power setting changed. Run a fresh probe")
+        operation_id = uuid4().hex
         # Hold the original directory across the check and write. A hotplug
         # cannot redirect this descriptor to another device at the same path.
         fd = os.open(
@@ -64,4 +66,10 @@ def change(binding, *, restore=False):
             stream.write(after + "\n")
         if read(directory, "power/control") != after:
             raise OSError("Unverified write. Inspect hub power/control before retrying")
-    return {"binding": binding, "before": before, "after": after, "verified": True}
+    return {
+        "operation_id": operation_id,
+        "binding": binding,
+        "before": before,
+        "after": after,
+        "verified": True,
+    }
