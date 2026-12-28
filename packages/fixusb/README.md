@@ -22,6 +22,8 @@ fixusb --replay kernel.txt
 
 The default command inspects the current boot. Device warnings cover the last hour. xHCI failures remain visible for that boot. The previous boot and single-boot text replay are offline diagnostics. Use `journalctl -k -b -1 -o short-monotonic --no-hostname` for timestamped input. A controller failure includes the number of USB disconnects seen within two seconds across the host. Timing alone cannot identify the device that caused the failure.
 
+For current and previous boots, FixUSB looks for the kernel's `Linux version` banner. Journal rotation can remove that banner and earlier controller failures. If the banner is missing, FixUSB exits 2 with `usb_status=UNKNOWN` and `journal_coverage=START_MISSING`. It keeps observed faults, reports only positive disconnect counts as `observed_disconnects`, and blocks plans, apply and restore. HostGuard receives the coverage warning with any observed fault. UriBus cannot report a clean result. A banner alone cannot rule out gaps later in the journal. Text replay accepts excerpts and stays offline.
+
 Exit 0 means no detected fault or a verified power change. Exit 1 indicates findings. Exit 2 indicates a command, evidence, integration or mitigation error. Review the JSON even on delivery failure. A verified change may already have occurred.
 
 ## HostGuard and UriBus

@@ -43,6 +43,15 @@ def journal(boot):
     return lines
 
 
+def has_boot_marker(lines):
+    # journalctl selects the kernel banner in addition to USB and xHCI lines.
+    # An embedded device string must never satisfy this check.
+    return any(
+        re.match(r"^\[\s*[0-9]+\.[0-9]+\]\s+(?:kernel: )?Linux version \S", line)
+        for line in lines
+    )
+
+
 def diagnose(lines, *, now=None):
     controllers = {}
     errors = Counter()

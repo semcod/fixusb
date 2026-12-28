@@ -39,7 +39,7 @@ def tickets(report):
 
 def evaluation(report, action="probe", *, now=None):
     unknown = report.get("usb_status") == "UNKNOWN"
-    findings = [] if unknown else report["findings"]
+    findings = report.get("findings", []) if unknown else report["findings"]
     failed = bool(findings) and action == "probe"
     reason = "FIXUSB_" + (findings[0]["code"] if failed else action.upper() + "_OK")
     health = report.get("host_health")
@@ -50,8 +50,12 @@ def evaluation(report, action="probe", *, now=None):
     host = socket.gethostname()
     bucket = int(time.time() if now is None else now) // 300
     # Counts change on every poll. Stable fault identities prevent repeat delivery.
-    subjects = None if unknown else sorted(t["id"] for t in tickets(report))
+    subjects = (
+        sorted(t["id"] for t in tickets(report)) if "findings" in report else None
+    )
     identity = [host, bucket, action, subjects, report.get("change")]
+    if report.get("journal_coverage"):
+        identity.append(report["journal_coverage"])
     if health:
         identity.append(health["status"])
     key = digest(identity)

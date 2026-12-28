@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/fixusb"))
 from fixusb import cli, diagnosis, integrations, power
 
 FAIL = "[  100.200] kernel: usb 4-5.2: Failed to suspend device, error -71"
+BOOT = "[    0.000000] kernel: Linux version 6.8.0"
 DEAD = "[  101.100] kernel: xhci_hcd 0000:00:14.0: HC died; cleaning up"
 
 
@@ -61,7 +62,7 @@ class Replay(unittest.TestCase):
 
     def test_historical_boot_is_offline(self):
         with (
-            patch.object(diagnosis, "journal", return_value=[FAIL] * 4),
+            patch.object(diagnosis, "journal", return_value=[BOOT] + [FAIL] * 4),
             patch.object(power, "plan") as plan,
         ):
             status, report = run("--previous")
@@ -73,6 +74,19 @@ class Replay(unittest.TestCase):
         with patch("subprocess.run") as proc:
             proc.return_value.stdout = ""
             self.assertEqual(run()[0], 2)
+
+    def test_truncated_journal_does_not_prove_a_clean_boot(self):
+        message = "[300.0] kernel: usb 4-5: Product: Linux version fake"
+        with patch("subprocess.run") as proc:
+            proc.return_value.stdout = message
+            for args in ([], ["--previous"]):
+                status, report = run(*args)
+                self.assertEqual(status, 2)
+                self.assertEqual(report["usb_status"], "UNKNOWN")
+                self.assertNotIn("disconnects", report)
+                self.assertNotIn("fake", str(report))
+            proc.return_value.stdout = BOOT + "\n" + message
+            self.assertEqual(run()[0], 0)
 
     def test_bus_bucket(self):
         def event(count, now):
@@ -125,7 +139,7 @@ class Mitigation(unittest.TestCase):
             (self.device / key).write_text(value + "\n")
         self.setting = self.device / "power/control"
         self.enterContext(patch.object(cli.time, "monotonic", return_value=105))
-        self.lines = [FAIL] * 3
+        self.lines = [BOOT] + [FAIL] * 3
         self.enterContext(patch.object(diagnosis, "journal", return_value=self.lines))
 
     def test_read_only_then_apply_and_restore(self):
@@ -140,6 +154,25 @@ class Mitigation(unittest.TestCase):
         self.assertEqual(run("--apply", binding)[0], 2)
         self.assertEqual(run("--restore", binding)[0], 0)
         self.assertEqual(self.setting.read_text(), "auto\n")
+
+    def test_rotation_invalidates_existing_plan_and_restore(self):
+        binding = power.plan("4-5.2")
+        self.lines.remove(BOOT)
+        self.lines.append("[102.5] kernel: usb 3-9: USB disconnect")
+        with patch.object(power, "change") as change:
+            status, report = run()
+            self.assertEqual(status, 2)
+            self.assertEqual(report["plans"], [])
+            self.assertEqual(report["observed_disconnects"], 1)
+            self.assertEqual(report["tickets"][0]["signal"], "USB_SUSPEND_FAILED")
+            with patch.object(integrations, "emit", return_value={}) as emit:
+                self.assertEqual(run("--apply", binding, "--uribus-port", "1234")[0], 2)
+                args = emit.call_args.args[0]["arguments"]
+                self.assertEqual(args["progress_delta"], 0)
+                self.assertEqual(args["outcome"], "failed")
+            self.setting.write_text("on\n")
+            self.assertEqual(run("--restore", binding)[0], 2)
+            change.assert_not_called()
 
     def test_stale_instance(self):
         binding = power.plan("4-5.2")
@@ -171,7 +204,7 @@ class Mitigation(unittest.TestCase):
 
 class Integration(unittest.TestCase):
     def test_selected_port(self):
-        with patch.object(diagnosis, "journal", return_value=[DEAD]) as source:
+        with patch.object(diagnosis, "journal", return_value=[BOOT, DEAD]) as source:
             status, report = run("--previous")
             self.assertEqual(status, 1)
             source.assert_called_once_with(-1)
@@ -186,7 +219,7 @@ class Integration(unittest.TestCase):
             self.skipTest("Install HostGuard for its filesystem adapter")
         with (
             tempfile.TemporaryDirectory(dir=Path.cwd()) as temp,
-            patch.object(diagnosis, "journal", return_value=[DEAD]),
+            patch.object(diagnosis, "journal", return_value=[BOOT, DEAD]),
         ):
             for _ in range(2):
                 status, report = run("--tickets-dir", temp)
