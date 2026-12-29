@@ -28,6 +28,9 @@
             }
           }
         }
+      },
+      "outputSchema": {
+        "type": "boolean"
       }
     },
     {
@@ -58,6 +61,74 @@
             ]
           }
         }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "findings",
+          "disconnects",
+          "affected_ports",
+          "eligible"
+        ],
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "target",
+                "count"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "XHCI_DEAD",
+                    "XHCI_TIMEOUT",
+                    "USB_SUSPEND_FAILED",
+                    "USB_REPEATED_DISCONNECT"
+                  ]
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "errno": {
+                  "type": "integer"
+                },
+                "disconnects_within_2s": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "disconnects": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "affected_ports": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "eligible": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
       }
     },
     {
@@ -77,6 +148,10 @@
         "properties": {
           "value": {}
         }
+      },
+      "outputSchema": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
       }
     },
     {
@@ -96,6 +171,110 @@
         "properties": {
           "report": {
             "type": "object"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "id",
+            "kind",
+            "title",
+            "severity",
+            "signal",
+            "subjectRef",
+            "classification",
+            "proposedAction",
+            "killProposed",
+            "evidence"
+          ],
+          "properties": {
+            "schema": {
+              "const": "wellmanifest.hostguard/ticket/v1"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^hg-ticket-[0-9a-f]{24}$"
+            },
+            "kind": {
+              "const": "host.threat"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "ERROR",
+                "WARNING"
+              ]
+            },
+            "signal": {
+              "type": "string",
+              "enum": [
+                "XHCI_DEAD",
+                "XHCI_TIMEOUT",
+                "USB_SUSPEND_FAILED",
+                "USB_REPEATED_DISCONNECT"
+              ]
+            },
+            "subjectRef": {
+              "type": "string",
+              "minLength": 5
+            },
+            "classification": {
+              "const": "usb_fault"
+            },
+            "proposedAction": {
+              "type": "string",
+              "enum": [
+                "escalate",
+                "warn"
+              ]
+            },
+            "killProposed": {
+              "const": false
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "target",
+                "count"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "XHCI_DEAD",
+                    "XHCI_TIMEOUT",
+                    "USB_SUSPEND_FAILED",
+                    "USB_REPEATED_DISCONNECT"
+                  ]
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "errno": {
+                  "type": "integer"
+                },
+                "disconnects_within_2s": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }
@@ -133,6 +312,88 @@
             ]
           }
         }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uri",
+          "tenant",
+          "arguments",
+          "idempotency_key"
+        ],
+        "properties": {
+          "uri": {
+            "const": "proc://uribus/eval/record"
+          },
+          "tenant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "pattern": "^fixusb:[0-9a-f]{24}$"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "target_urn",
+              "executor",
+              "outcome",
+              "failure_class",
+              "progress_delta",
+              "state_clean",
+              "reason_code",
+              "detail",
+              "subject_event_id"
+            ],
+            "properties": {
+              "target_urn": {
+                "type": "string",
+                "minLength": 1
+              },
+              "executor": {
+                "const": "service:fixusb"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "succeeded",
+                  "failed"
+                ]
+              },
+              "failure_class": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "transient_infra"
+                ]
+              },
+              "progress_delta": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              "state_clean": {
+                "type": "boolean"
+              },
+              "reason_code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "detail": {
+                "type": "string"
+              },
+              "subject_event_id": {
+                "type": "string",
+                "pattern": "^fixusb-[0-9a-f]{24}$"
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -147,6 +408,91 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {}
+      },
+      "outputSchema": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pswpin": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pswpout": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "memory_some": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "memory_full": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "io_some": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "io_full": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "items": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "pswpin": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "pswpout": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "memory_some": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "memory_full": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "io_some": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "io_full": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        }
       }
     }
   ]
