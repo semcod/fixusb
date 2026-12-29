@@ -1,0 +1,153 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "semcod-fixusb",
+  "version": "1.0.0",
+  "repository": "https://github.com/semcod/fixusb",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "check_fixusb_boot_marker",
+      "uri": "proc://semcod-fixusb/check-boot-marker/v1",
+      "description": "Check whether kernel journal lines contain the boot start Linux version marker.",
+      "effects": [
+        "pure"
+      ],
+      "runtimeRef": "packages/fixusb/fixusb/diagnosis.py:has_boot_marker",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "diagnose_fixusb_journal",
+      "uri": "proc://semcod-fixusb/diagnose-journal/v1",
+      "description": "Diagnose USB suspend, disconnect, and xHCI controller faults from kernel journal lines.",
+      "effects": [
+        "pure"
+      ],
+      "runtimeRef": "packages/fixusb/fixusb/diagnosis.py:diagnose",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "now": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "compute_fixusb_digest",
+      "uri": "proc://semcod-fixusb/compute-digest/v1",
+      "description": "Compute a deterministic 24-hex-character SHA-256 digest of a JSON-serializable value.",
+      "effects": [
+        "pure"
+      ],
+      "runtimeRef": "packages/fixusb/fixusb/integrations.py:digest",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "build_fixusb_hostguard_tickets",
+      "uri": "proc://semcod-fixusb/build-hostguard-tickets/v1",
+      "description": "Project FixUSB diagnosis findings into wellmanifest.hostguard/ticket/v1 payloads.",
+      "effects": [
+        "pure"
+      ],
+      "runtimeRef": "packages/fixusb/fixusb/integrations.py:tickets",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "report"
+        ],
+        "properties": {
+          "report": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "id": "build_fixusb_uribus_evaluation",
+      "uri": "proc://semcod-fixusb/build-uribus-evaluation/v1",
+      "description": "Build a deterministic proc://uribus/eval/record envelope from a FixUSB report.",
+      "effects": [
+        "pure"
+      ],
+      "runtimeRef": "packages/fixusb/fixusb/integrations.py:evaluation",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "report"
+        ],
+        "properties": {
+          "report": {
+            "type": "object"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "probe",
+              "mitigate",
+              "restore"
+            ]
+          },
+          "now": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "read_fixusb_health_start",
+      "uri": "proc://semcod-fixusb/read-health-start/v1",
+      "description": "Capture initial read-only Linux vmstat and PSI counters for a USB health poll.",
+      "effects": [
+        "read"
+      ],
+      "runtimeRef": "packages/fixusb/fixusb/health.py:start",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    }
+  ]
+}
